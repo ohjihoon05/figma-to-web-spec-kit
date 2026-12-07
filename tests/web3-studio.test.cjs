@@ -30,8 +30,8 @@ after(async () => {
   if (browser) await browser.close()
 })
 
-async function open() {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+async function open(width = 1440) {
+  const context = await browser.newContext({ viewport: { width, height: 900 } })
   await context.route('**/*', (route) => (route.request().url().startsWith('file:') ? route.continue() : route.abort()))
   page = await context.newPage()
   errors = []
@@ -82,5 +82,42 @@ test('캐러셀 이전 버튼은 첫 칸에서 더 가지 않는다', { skip }, 
   await prev.click()
   const transform = await page.locator('.carousel-track').evaluate((el) => el.style.transform)
   assert.match(transform, /^translateX\(-?0px\)$/)
+  assert.deepEqual(errors, [])
+})
+
+// 카드 3장(464px + 간격 8px)은 1440px 화면에 다 들어가서 넘길 칸이 없어요.
+// 1024px 화면에는 2장이 통째로 보이므로 다음 버튼은 한 칸 가고 마지막 카드에서 멈춰요.
+async function carouselTransform() {
+  return page.locator('.carousel-track').evaluate((el) => el.style.transform)
+}
+
+test('캐러셀 다음 버튼은 가려진 카드가 있으면 한 칸 가고 끝에서 멈춘다', { skip }, async () => {
+  await open(1024)
+  const next = page.locator('.carousel-controls img').last()
+  await next.scrollIntoViewIfNeeded()
+  await next.click()
+  assert.equal(await carouselTransform(), 'translateX(-472px)')
+  await next.click()
+  assert.equal(await carouselTransform(), 'translateX(-472px)')
+  await page.locator('.carousel-controls img').first().click()
+  assert.match(await carouselTransform(), /^translateX\(-?0px\)$/)
+  assert.deepEqual(errors, [])
+})
+
+test('캐러셀 다음 버튼은 카드가 다 보이면 움직이지 않는다', { skip }, async () => {
+  await open(1440)
+  const next = page.locator('.carousel-controls img').last()
+  await next.scrollIntoViewIfNeeded()
+  await next.click()
+  assert.match(await carouselTransform(), /^translateX\(-?0px\)$/)
+  assert.deepEqual(errors, [])
+})
+
+test('href="#" 링크를 눌러도 스크립트 오류가 나지 않는다', { skip }, async () => {
+  await open()
+  const link = page.locator('footer a[href="#"]').first()
+  await link.scrollIntoViewIfNeeded()
+  await link.click()
+  await page.locator('a.about-link[href="#"]').click()
   assert.deepEqual(errors, [])
 })
