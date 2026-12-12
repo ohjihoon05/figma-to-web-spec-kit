@@ -954,7 +954,8 @@
         document.querySelectorAll('a[href^="#"]').forEach(anchor => {
             anchor.addEventListener('click', function (e) {
                 e.preventDefault();
-                const target = document.querySelector(this.getAttribute('href'));
+                // href="#"처럼 id가 빈 링크도 있어서 querySelector('#') 대신 getElementById로 찾아요.
+                const target = document.getElementById(this.getAttribute('href').slice(1));
                 if (target) {
                     target.scrollIntoView({ behavior: 'smooth' });
                 }
@@ -963,10 +964,18 @@
 
         // Carousel functionality
         let currentSlide = 0;
+        const SLIDE_STEP = 472; // 카드 너비 464px + 간격 8px
+        const carousel = document.querySelector('.carousel');
         const track = document.querySelector('.carousel-track');
         const slides = document.querySelectorAll('.carousel-item');
         const prevBtn = document.querySelector('.carousel-controls img:first-child');
         const nextBtn = document.querySelector('.carousel-controls img:last-child');
+
+        // 한 화면에 통째로 보이는 카드 수만큼은 넘기지 않아요. 마지막 카드가 보이면 멈춰요.
+        function maxSlide() {
+            const visible = Math.max(1, Math.floor((carousel.clientWidth + 8) / SLIDE_STEP));
+            return Math.max(0, slides.length - visible);
+        }
 
         if (prevBtn && nextBtn && track) {
             prevBtn.addEventListener('click', () => {
@@ -975,14 +984,14 @@
             });
 
             nextBtn.addEventListener('click', () => {
-                currentSlide = Math.min(slides.length - 3, currentSlide + 1);
+                currentSlide = Math.min(maxSlide(), currentSlide + 1);
                 updateCarousel();
             });
         }
 
         function updateCarousel() {
             if (track) {
-                track.style.transform = `translateX(-${currentSlide * 472}px)`;
+                track.style.transform = `translateX(-${currentSlide * SLIDE_STEP}px)`;
             }
         }
 
